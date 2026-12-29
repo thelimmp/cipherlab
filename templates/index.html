@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CipherLab — Laboratorio de Criptografía &amp; MFA</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <!-- PANTALLA DE AUTENTICACIÓN -->
+    <div id="authScreen" class="auth-shell">
+      <div class="auth-card">
+        <div class="brand center-brand">
+          <div class="brand-logo">CL</div>
+          <div>
+            <h1>CipherLab</h1>
+            <p class="subtitle">Criptografía Aplicada · JWT · MFA/TOTP · OAuth2</p>
+          </div>
+        </div>
+
+        <div class="tabs compact">
+          <button type="button" class="tab-btn active" data-auth-mode="login">Iniciar sesión</button>
+          <button type="button" class="tab-btn" data-auth-mode="register">Crear cuenta</button>
+        </div>
+
+        <div id="authAlert" class="alert err" hidden></div>
+
+        <form id="authForm" class="stack-sm">
+          <label id="nameField" hidden>
+            Nombre completo
+            <input type="text" id="authName" placeholder="Tu nombre" />
+          </label>
+          <label>
+            Correo electrónico
+            <input type="email" id="authEmail" required placeholder="tu@correo.com" />
+          </label>
+          <label>
+            Contraseña
+            <div class="pw-wrap">
+              <input type="password" id="authPassword" required minlength="8" placeholder="Mínimo 8 caracteres" />
+              <button type="button" class="pw-toggle" id="togglePwBtn" aria-label="Mostrar contraseña">Ver</button>
+            </div>
+          </label>
+          <label id="totpLoginField" hidden>
+            Código MFA / TOTP (6 dígitos)
+            <input type="text" id="authTotp" maxlength="6" inputmode="numeric" placeholder="123456" />
+            <span class="tiny muted">Abre Google Authenticator o Authy e ingresa el código actual.</span>
+          </label>
+          <button type="submit" class="btn-primary full" id="authSubmitBtn">Entrar</button>
+        </form>
+
+        <div id="demoBox" class="demo-box" hidden>
+          <span class="tiny"><strong>Acceso rápido demo</strong> (<span id="storageBadge">memoria</span>)</span>
+          <button type="button" class="btn-ghost btn-sm" id="fillDemoBtn">Usar cuenta demo (andersson@cipherlab.demo)</button>
+          <span class="tiny muted">Clave: <code>Cipher123!</code></span>
+        </div>
+
+        <div class="oauth-row">
+          <a id="googleBtn" class="btn-ghost btn-sm btn-link" href="/auth/google">Google OAuth2</a>
+          <a id="fbBtn" class="btn-ghost btn-sm btn-link" href="/auth/facebook">Facebook OAuth2</a>
+        </div>
+        <p class="tiny muted center" id="oauthHint"></p>
+      </div>
+    </div>
+
+    <!-- PANEL PRINCIPAL -->
+    <div id="appScreen" class="shell" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-logo">CL</div>
+          <div>
+            <h1>CipherLab</h1>
+            <p class="subtitle" id="userSubtitle">Criptografía Aplicada</p>
+          </div>
+        </div>
+
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-view="lab" role="tab">Laboratorio Cripto</button>
+          <button type="button" class="tab-btn" data-view="benchmark" role="tab">Benchmark CSV</button>
+          <button type="button" class="tab-btn" data-view="mfa" role="tab">Seguridad MFA</button>
+          <button type="button" class="tab-btn" data-view="history" role="tab">Historial y Auditoría</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <span class="status-pill" id="mfaPill">MFA inactivo</span>
+          <button type="button" class="btn-ghost btn-sm" id="themeBtn">Modo claro</button>
+          <button type="button" class="btn-danger btn-sm" id="logoutBtn">Salir</button>
+        </div>
+      </header>
+
+      <main class="stack-lg">
+        <!-- 1. LABORATORIO CRIPTO -->
+        <section id="view-lab" class="stack-lg">
+          <div class="algo-grid" id="algoCards">
+            <button type="button" class="algo-card active" data-algo="AES-GCM">
+              <div class="algo-head"><strong>AES-256-GCM</strong><span class="badge ok">Recomendado</span></div>
+              <small>Cifrado autenticado AEAD: confidencialidad + detección de alteraciones.</small>
+            </button>
+            <button type="button" class="algo-card" data-algo="AES-CBC">
+              <div class="algo-head"><strong>AES-256-CBC</strong><span class="badge info">Estándar</span></div>
+              <small>Cifrado por bloques robusto con IV aleatorio y padding PKCS#7.</small>
+            </button>
+            <button type="button" class="algo-card" data-algo="DES">
+              <div class="algo-head"><strong>DES-CBC</strong><span class="badge warn">Legacy</span></div>
+              <small>Estándar antiguo de 56 bits incluido solo para comparación educativa.</small>
+            </button>
+            <button type="button" class="algo-card" data-algo="RSA">
+              <div class="algo-head"><strong>RSA-2048 OAEP</strong><span class="badge info">Asimétrico</span></div>
+              <small>Cifrado de clave pública con padding OAEP y segmentación automática.</small>
+            </button>
+            <button type="button" class="algo-card" data-algo="ECC">
+              <div class="algo-head"><strong>ECC NIST P-256</strong><span class="badge ok">Firma ECDSA</span></div>
+              <small>Firma digital elíptica + SHA-256 para verificar autenticidad e integridad.</small>
+            </button>
+          </div>
+
+          <div class="two-panel">
+            <div class="card stack-sm">
+              <h2 id="labInputTitle">1. Cifrar / Firmar mensaje</h2>
+              <label>
+                Texto de entrada
+                <textarea id="plainInput" rows="4" placeholder="Escribe un mensaje confidencial...">Transferencia autorizada S/ 1,500.00 - UNA Puno</textarea>
+              </label>
+              <button type="button" class="btn-primary" id="runEncryptBtn">Ejecutar con AES-256-GCM</button>
+
+              <div id="encryptOutput" class="result-box" hidden>
+                <div class="section-head">
+                  <strong id="encMeta">Resultado</strong>
+                  <div class="btn-group">
+                    <button type="button" class="btn-ghost btn-sm" id="testValidBtn">Probar descifrado / verificación</button>
+                    <button type="button" class="btn-danger btn-sm" id="testTamperBtn">Simular alteración (tamper)</button>
+                  </div>
+                </div>
+                <pre id="encJson" class="code-box"></pre>
+              </div>
+            </div>
+
+            <div class="card stack-sm">
+              <h2>2. Verificación de integridad / descifrado</h2>
+              <p class="tiny muted">
+                Comprueba que el ciclo sea reversible y observa cómo <strong>AES-256-GCM</strong> y <strong>ECC P-256</strong> rechazan cualquier modificación maliciosa.
+              </p>
+              <div id="verifyBox" class="verify-empty">
+                Primero ejecuta una operación en el paso 1 y luego pulsa <strong>"Probar descifrado / verificación"</strong> o <strong>"Simular alteración"</strong>.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. BENCHMARK CSV -->
+        <section id="view-benchmark" class="stack-lg" hidden>
+          <div class="card stack-sm">
+            <div class="section-head">
+              <div>
+                <h2>Benchmark comparativo de 5 algoritmos</h2>
+                <p class="tiny muted">Generación de claves RSA-2048 y ECC P-256 fuera del bucle cronometrado para una medición justa.</p>
+              </div>
+            </div>
+
+            <div class="preset-bar">
+              <span class="tiny"><strong>Datasets demo (1 clic):</strong></span>
+              <div class="btn-group">
+                <button type="button" class="btn-ghost btn-sm" data-preset="pequeno">Pequeño (25 filas)</button>
+                <button type="button" class="btn-ghost btn-sm" data-preset="mediano">Mediano (250 filas)</button>
+                <button type="button" class="btn-ghost btn-sm" data-preset="grande">Grande (1,000 filas)</button>
+                <label class="btn-primary btn-sm file-btn">
+                  Subir CSV propio
+                  <input type="file" id="csvFileInput" accept=".csv" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div id="benchResult" class="stack-lg" hidden>
+            <div class="kpi-grid">
+              <article class="card kpi"><span class="tiny muted">Más rápido</span><strong class="text-green" id="benchWinner">—</strong></article>
+              <article class="card kpi"><span class="tiny muted">Dataset</span><strong id="benchFile">—</strong></article>
+              <article class="card kpi"><span class="tiny muted">Filas procesadas</span><strong id="benchRows">0</strong></article>
+              <article class="card kpi"><span class="tiny muted">Tamaño</span><strong id="benchSize">0 KB</strong></article>
+            </div>
+
+            <div class="card stack-sm">
+              <h3>Tiempos promedio y throughput</h3>
+              <div id="benchBars" class="stack-sm"></div>
+            </div>
+
+            <div class="card center" id="benchChartCard" hidden>
+              <img id="benchChartImg" class="chart-img" alt="Gráfica comparativa de benchmark" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. SEGURIDAD MFA (TOTP) -->
+        <section id="view-mfa" class="card stack-lg" hidden>
+          <div class="section-head">
+            <div>
+              <h2>Autenticación Multifactor (MFA / TOTP — RFC 6238)</h2>
+              <p class="tiny muted">Compatible con Google Authenticator, Authy o Microsoft Authenticator.</p>
+            </div>
+            <span class="badge" id="mfaStatusBadge">Inactivo</span>
+          </div>
+
+          <div id="mfaSetupArea" class="stack-sm">
+            <p class="tiny"><strong>Paso 1:</strong> Genera tu código QR secreto.</p>
+            <div><button type="button" class="btn-primary" id="setupMfaBtn">Generar QR de activación</button></div>
+
+            <div id="mfaQrBox" class="sub-card" hidden>
+              <div class="qr-layout">
+                <img id="mfaQrImg" class="qr-img" alt="Código QR TOTP" />
+                <div class="stack-sm">
+                  <p class="tiny"><strong>Paso 2:</strong> Escanea el QR con tu app autenticadora (o ingresa esta clave manualmente):</p>
+                  <code id="mfaSecretText" class="secret-code"></code>
+                  <p class="tiny"><strong>Paso 3:</strong> Ingresa el código temporal de 6 dígitos para confirmar:</p>
+                  <form id="verifyMfaForm" class="inline-form">
+                    <input type="text" id="mfaVerifyCode" maxlength="6" inputmode="numeric" placeholder="123456" required />
+                    <button type="submit" class="btn-primary">Activar MFA</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="mfaDisableArea" class="sub-card" hidden>
+            <p class="tiny"><strong>Tu cuenta está protegida con MFA/TOTP.</strong> Para desactivarlo, confirma tu contraseña actual:</p>
+            <form id="disableMfaForm" class="inline-form">
+              <input type="password" id="mfaDisablePass" placeholder="Contraseña actual" required />
+              <button type="submit" class="btn-danger">Desactivar MFA</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 4. HISTORIAL Y AUDITORÍA -->
+        <section id="view-history" class="stack-lg" hidden>
+          <div class="kpi-grid">
+            <article class="card kpi"><span class="tiny muted">Operaciones totales</span><strong id="kpiOps">0</strong></article>
+            <article class="card kpi"><span class="tiny muted">Benchmarks CSV</span><strong id="kpiBench">0</strong></article>
+            <article class="card kpi"><span class="tiny muted">Algoritmo más usado</span><strong class="text-blue" id="kpiTopAlgo">—</strong></article>
+            <article class="card kpi"><span class="tiny muted">Último acceso</span><strong class="tiny-strong" id="kpiLastLogin">—</strong></article>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="section-head">
+              <h3>Historial de operaciones criptográficas</h3>
+              <button type="button" class="btn-ghost btn-sm" id="refreshHistBtn">Actualizar</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Algoritmo</th><th>Modo</th><th>Archivo</th><th class="right">Tiempo (ms)</th><th>Fecha (UTC)</th></tr></thead>
+                <tbody id="histBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <h3>Auditoría de inicios de sesión</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Proveedor</th><th>Dirección IP</th><th>Fecha (UTC)</th></tr></thead>
+                <tbody id="loginBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script src="/static/js/app.js"></script>
+  </body>
+</html>
